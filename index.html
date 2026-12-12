@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Juego de Numeros 4-7</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Arial Rounded MT Bold', Arial, sans-serif;
+      background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+      margin: 0; padding: 12px; text-align: center; color: #333;
+      display: flex; flex-direction: column; justify-content: center; min-height: 100vh;
+    }
+    .tarjeta {
+      background: #ffffff; border-radius: 26px; padding: 22px;
+      max-width: 520px; width: 100%; margin: auto;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.3);
+    }
+    .barra {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #f0f4f8; padding: 12px 18px; border-radius: 16px;
+      font-size: 19px; font-weight: bold; color: #1e3c72; margin-bottom: 14px;
+    }
+    .modos { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
+    .btn-modo {
+      font-size: 16px; padding: 10px 15px; border: 2px solid #2196f3; border-radius: 14px;
+      background: #fff; color: #2196f3; font-weight: bold; cursor: pointer;
+    }
+    .btn-modo.activo { background: #2196f3; color: #fff; }
+    .fichas {
+      display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+      gap: 10px; min-height: 60px; margin: 10px 0;
+    }
+    .circulo {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: #ff5722; box-shadow: 0 3px 0 #bf360c; display: inline-block;
+    }
+    .circulo.azul { background: #00bcd4; box-shadow: 0 3px 0 #006064; }
+    .signo-visual { font-size: 30px; font-weight: bold; color: #555; margin: 0 6px; }
+    .pregunta { font-size: 46px; font-weight: bold; color: #1a237e; margin: 12px 0 20px; }
+    .opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .btn-opcion {
+      font-size: 34px; font-weight: bold; padding: 18px; border: none;
+      border-radius: 20px; background: #ffd54f; color: #212121;
+      box-shadow: 0 6px 0 #ffa000; cursor: pointer;
+    }
+    .btn-opcion:active { transform: translateY(4px); box-shadow: 0 2px 0 #ffa000; }
+    .mensaje { font-size: 24px; font-weight: bold; margin-top: 16px; min-height: 32px; }
+  </style>
+<link rel="manifest" href="manifest.json"></head>
+<body>
+  <div class="tarjeta">
+    <div class="barra">
+      <span>PUNTOS: <span id="puntos">0</span></span>
+      <span id="rango">NIVEL 1</span>
+      <span>RACHA: <span id="racha">0</span></span>
+    </div>
+    <div class="modos">
+      <button class="btn-modo activo" id="m-contar" onclick="elegirModo('contar')">Contar (4-5)</button>
+      <button class="btn-modo" id="m-sumar" onclick="elegirModo('sumar')">Sumar (5-6)</button>
+      <button class="btn-modo" id="m-multi" onclick="elegirModo('multi')">Multiplicar (6-7)</button>
+    </div>
+    <div class="fichas" id="fichas"></div>
+    <div class="pregunta" id="pregunta">Cuantos puntos hay</div>
+    <div class="opciones" id="opciones"></div>
+    <div class="mensaje" id="mensaje"></div>
+  </div>
+  <script>
+    let puntos = 0, racha = 0, modo = 'contar', correcta = 0;
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function sonido(bien) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      if (bien) {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
+        osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+      } else {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(175, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(135, audioCtx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+      }
+    }
+    function elegirModo(nuevo) {
+      modo = nuevo;
+      document.querySelectorAll('.btn-modo').forEach(b => b.classList.remove('activo'));
+      document.getElementById('m-' + nuevo).classList.add('activo');
+      nuevaRonda();
+    }
+    function crearFichas(cantidad, claseExtra) {
+      let html = '';
+      for (let i = 0; i < cantidad; i++) {
+        html += '<span class="circulo ' + (claseExtra || '') + '"></span>';
+      }
+      return html;
+    }
+    function nuevaRonda() {
+      document.getElementById('mensaje').textContent = '';
+      const fichas = document.getElementById('fichas');
+      const preg = document.getElementById('pregunta');
+      if (modo === 'contar') {
+        correcta = Math.floor(Math.random() * 10) + 1;
+        fichas.innerHTML = crearFichas(correcta, '');
+        preg.textContent = 'Cuantos puntos hay';
+      } else if (modo === 'sumar') {
+        let a = Math.floor(Math.random() * 6) + 1;
+        let b = Math.floor(Math.random() * 6) + 1;
+        correcta = a + b;
+        fichas.innerHTML = crearFichas(a, '') + '<span class="signo-visual">+</span>' + crearFichas(b, 'azul');
+        preg.textContent = a + ' + ' + b + ' = ?';
+      } else {
+        let a = Math.floor(Math.random() * 10) + 1;
+        let b = Math.floor(Math.random() * 10) + 1;
+        correcta = a * b;
+        fichas.innerHTML = '';
+        preg.textContent = a + ' x ' + b + ' = ?';
+      }
+      let setOpciones = new Set([correcta]);
+      while (setOpciones.size < 4) {
+        let delta = Math.floor(Math.random() * 7) - 3;
+        let candidata = correcta + delta;
+        if (candidata > 0 && candidata <= 100 && candidata !== correcta) setOpciones.add(candidata);
+      }
+      const cont = document.getElementById('opciones');
+      cont.innerHTML = '';
+      Array.from(setOpciones).sort(() => Math.random() - 0.5).forEach(num => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-opcion';
+        btn.textContent = num;
+        btn.onclick = () => comprobar(num, btn);
+        cont.appendChild(btn);
+      });
+    }
+    function comprobar(num, btn) {
+      const msg = document.getElementById('mensaje');
+      if (num === correcta) {
+        sonido(true);
+        puntos++; racha++;
+        document.getElementById('puntos').textContent = puntos;
+        document.getElementById('racha').textContent = racha;
+        if (puntos >= 20) document.getElementById('rango').textContent = 'NIVEL 3';
+        else if (puntos >= 10) document.getElementById('rango').textContent = 'NIVEL 2';
+        btn.style.background = '#4caf50'; btn.style.color = '#fff';
+        msg.style.color = '#2e7d32';
+        msg.textContent = 'MUY BIEN! +1 PUNTO';
+        setTimeout(nuevaRonda, 900);
+      } else {
+        sonido(false);
+        racha = 0;
+        document.getElementById('racha').textContent = 0;
+        btn.style.background = '#ef5350'; btn.style.color = '#fff';
+        msg.style.color = '#c62828';
+        msg.textContent = 'INTENTA OTRO NUMERO';
+      }
+    }
+    nuevaRonda();
+  </script>
+</body>
+</html>
